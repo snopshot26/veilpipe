@@ -50,3 +50,47 @@ func TestExample(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestRequireAll(t *testing.T) {
+	const input = `{"service":"orders","http":{}}
+{"service":"web","http":{"status":null}}
+`
+	for _, tc := range []struct {
+		name            string
+		args            []string
+		code            int
+		output, summary string
+	}{
+		{"default", []string{"-keep", "service,http.status"}, 0,
+			`{"service":"orders"}
+{"http.status":null,"service":"web"}
+`, "emitted=2 rejected=0\n"},
+		{"required", []string{"-require-all", "-keep", "service,http.status"}, 1,
+			`{"http.status":null,"service":"web"}
+`, "emitted=1 rejected=1\n"},
+		{"repeated path", []string{"-keep", "service,service,http.status", "-require-all"}, 1,
+			`{"http.status":null,"service":"web"}
+`, "emitted=1 rejected=1\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, diag bytes.Buffer
+			code := run(strings.NewReader(input), &out, &diag, tc.args)
+			if code != tc.code || out.String() != tc.output || diag.String() != tc.summary {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+			}
+		})
+	}
+}
+
+func TestRequireAllNestedFields(t *testing.T) {
+	const input = `{"private":"hidden","a.b":1}
+{"a":null}
+{"a":{"b":[]}}
+{"a":{"b":false}}
+`
+	var out, diag bytes.Buffer
+	code := run(strings.NewReader(input), &out, &diag, []string{"-require-all", "-keep", "a.b"})
+	if code != 1 || out.String() != "{\"a.b\":false}\n" || diag.String() != "emitted=1 rejected=3\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+	}
+}

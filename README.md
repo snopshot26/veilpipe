@@ -22,12 +22,31 @@ Compare the [input events](examples/events.jsonl) with the [expected output](exa
 
 The summary `emitted=2 rejected=0` goes to standard error. Redirect standard output to a file to keep it machine-readable.
 
+## Require every selected field
+
+By default, Veilpipe emits a partial record when a selected path is missing. Add `-require-all` to skip the entire record if any selected path is missing, including a parent key. Repeating a path in `-keep` has no effect.
+
+```sh
+./veilpipe -require-all -keep service,http.status <<'EOF'
+{"service":"orders","http":{}}
+{"service":"web","http":{"status":null}}
+EOF
+```
+
+The first event lacks `http.status`. The second has an explicit JSON `null`, which counts as present. Only the second event reaches standard output.
+
+```jsonl
+{"http.status":null,"service":"web"}
+```
+
+Veilpipe writes `emitted=1 rejected=1` to standard error and exits with code **1**. Rejected records never appear in diagnostics.
+
 ## What happens at the boundary
 
 | Input | Decision |
 | --- | --- |
 | An unlisted field or a new nested object | Omit it. |
-| A missing field | Omit the key. An explicit JSON `null` stays `null`. |
+| A missing field | Omit the key by default. With `-require-all`, reject the record. |
 | A dotted selector such as `http.status` | Traverse nested keys and emit a flat key. Literal dots in field names cannot be selected. |
 | An object or array at a selected leaf, or a non-object parent | Reject the record to avoid copying a subtree. |
 | Duplicate keys anywhere, invalid UTF-8, malformed JSON or nesting beyond 64 levels | Reject the record and continue. |
@@ -45,4 +64,4 @@ go test ./...
 go vet ./...
 ```
 
-[Tests](main_test.go) cover large integers, ambiguous records, rejected input, stream limits and the example above.
+[Tests](main_test.go) cover large integers, ambiguous records, rejected input, stream limits and both examples.

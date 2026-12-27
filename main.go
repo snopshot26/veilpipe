@@ -62,7 +62,7 @@ func value(d *json.Decoder, depth int) (any, error) {
 	}
 }
 
-func project(line []byte, fields []string) (map[string]any, error) {
+func project(line []byte, fields []string, requireAll bool) (map[string]any, error) {
 	if !utf8.Valid(line) {
 		return nil, errors.New("invalid encoding")
 	}
@@ -90,6 +90,9 @@ fieldLoop:
 			}
 			cur, ok = obj[k]
 			if !ok {
+				if requireAll {
+					return nil, errors.New("missing field")
+				}
 				continue fieldLoop
 			}
 		}
@@ -107,6 +110,7 @@ func run(in io.Reader, out, diag io.Writer, args []string) int {
 	flags := flag.NewFlagSet("veilpipe", flag.ContinueOnError)
 	flags.SetOutput(diag)
 	keep := flags.String("keep", "", "comma-separated paths, e.g. service,http.status")
+	requireAll := flags.Bool("require-all", false, "reject records missing any selected path (null counts as present)")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -135,7 +139,7 @@ func run(in io.Reader, out, diag io.Writer, args []string) int {
 			fmt.Fprintln(diag, "record too large")
 			return 2
 		}
-		row, err := project(s.Bytes(), fields)
+		row, err := project(s.Bytes(), fields, *requireAll)
 		if err != nil {
 			rejected++
 			continue
