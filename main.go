@@ -19,12 +19,13 @@ const maxLine = 1 << 20
 // Decode through tokens so duplicate keys cannot silently change the meaning
 // of a record. This also validates objects inside discarded branches.
 func value(d *json.Decoder, depth int) (any, error) {
-	if depth > 64 {
-		return nil, errors.New("too deep")
-	}
 	token, err := d.Token()
 	if err != nil {
 		return nil, err
+	}
+	// Count containers, including the root object, even when the last is empty.
+	if _, container := token.(json.Delim); container && depth >= 64 {
+		return nil, errors.New("too deep")
 	}
 	switch token {
 	case json.Delim('{'):

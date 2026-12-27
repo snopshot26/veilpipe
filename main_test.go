@@ -94,3 +94,15 @@ func TestRequireAllNestedFields(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
 	}
 }
+
+func TestContainerDepthLimit(t *testing.T) {
+	for _, inner := range []string{"", "0"} {
+		for _, n := range []int{63, 64} {
+			data := `{"items":` + strings.Repeat("[", n) + inner + strings.Repeat("]", n) + "}"
+			_, err := project([]byte(data), []string{"service"}, false)
+			if (err != nil) != (n == 64) {
+				t.Fatalf("%d nested arrays, inner %q: %v", n, inner, err)
+			}
+		}
+	}
+}
