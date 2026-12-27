@@ -2,7 +2,9 @@
 
 # Veilpipe
 
-You need response times from a stream of JSON logs. The same logs also carry customer details, request paths and cookies. **Veilpipe copies only the scalar fields you name** into a new JSON Lines stream. Adding a field upstream leaves the output schema unchanged.
+You need response times from a stream of JSON logs. The same logs also carry customer details, request paths and cookies. **Veilpipe copies only the scalar fields you name** into a new JSON Lines stream.
+
+**Need every field?** Use `-require-all`. Paths are case-sensitive. By default, missing fields are omitted and a record with no matches produces `{}` without an error.
 
 ## Try it with two events
 
@@ -21,6 +23,17 @@ Compare the [input events](examples/events.jsonl) with the [expected output](exa
 ```
 
 The summary `emitted=2 rejected=0` goes to standard error. Redirect standard output to a file to keep it machine-readable.
+
+## Check a Go test stream
+
+After the build above, require the `Action` field on each event. In Bash, use `pipefail` so a failed test also fails the pipeline.
+
+```sh
+set -o pipefail
+go test -count=1 -json ./... | ./veilpipe -require-all -keep Action
+```
+
+For example, the package start event becomes `{"Action":"start"}`. Using lowercase `action` instead rejects events that only have `Action`. Package events can omit `Test`, so requiring `Action,Test` rejects those events and Veilpipe exits with code 1.
 
 ## Require every selected field
 

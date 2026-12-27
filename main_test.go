@@ -82,6 +82,31 @@ func TestRequireAll(t *testing.T) {
 	}
 }
 
+func TestGoTestEvents(t *testing.T) {
+	const events = `{"Action":"start","Package":"example"}
+{"Action":"run","Package":"example","Test":"TestProjection"}
+`
+	for _, tc := range []struct {
+		args   []string
+		code   int
+		output string
+	}{
+		{[]string{"-require-all", "-keep", "Action"}, 0, `{"Action":"start"}
+{"Action":"run"}
+`},
+		{[]string{"-keep", "action"}, 0, "{}\n{}\n"},
+		{[]string{"-require-all", "-keep", "action"}, 1, ""},
+		{[]string{"-require-all", "-keep", "Action,Test"}, 1, `{"Action":"run","Test":"TestProjection"}
+`},
+	} {
+		var out bytes.Buffer
+		code := run(strings.NewReader(events), &out, io.Discard, tc.args)
+		if code != tc.code || out.String() != tc.output {
+			t.Errorf("%v: exit %d, stdout %q", tc.args, code, out.String())
+		}
+	}
+}
+
 func TestRequireAllNestedFields(t *testing.T) {
 	const input = `{"private":"hidden","a.b":1}
 {"a":null}
