@@ -1,0 +1,2 @@
+{"service":"orders","http":{"status":201,"path":"/customer/42"},"customer":"demo","duration_ms":84}
+{"service":"web","http":{"status":304},"cookies":["sample"],"duration_ms":17}

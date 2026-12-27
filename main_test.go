@@ -1,0 +1,52 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestProjection(t *testing.T) {
+	var out, diag bytes.Buffer
+	in := `{"a":{"b":9007199254740993,"name":"hidden"},"c":null,"d":false,"a.b":0}
+{"extra":true}
+`
+	if run(strings.NewReader(in), &out, &diag, []string{"-keep", "a.b,c,d"}) != 0 || out.String() != `{"a.b":9007199254740993,"c":null,"d":false}
+{}
+` {
+		t.Fatal(out.String(), diag.String())
+	}
+}
+func TestRejected(t *testing.T) {
+	for _, s := range []string{`{"a":"hidden","a":1}`, `{"a":{"name":"hidden"}}`, `{"a":[1]}`, `[]`, `{}{}`, `{"z":[{"b":1,"b":2}]}`, "hidden", "\xff", strings.Repeat("[", 70) + strings.Repeat("]", 70)} {
+		var out, diag bytes.Buffer
+		code := run(strings.NewReader(s+"\n{}"), &out, &diag, []string{"-keep", "a"})
+		if code != 1 || out.String() != "{}\n" || diag.String() != "emitted=1 rejected=1\n" {
+			t.Errorf("unexpected result %d %s %s", code, out.String(), diag.String())
+		}
+	}
+}
+func TestLimits(t *testing.T) {
+	for _, args := range [][]string{nil, {"-keep", "a..b"}, {"-keep", "a"}} {
+		if run(strings.NewReader(strings.Repeat("x", maxLine+1)), io.Discard, io.Discard, args) != 2 {
+			t.Fatal(args)
+		}
+	}
+}
+func TestExample(t *testing.T) {
+	in, err := os.Open("examples/events.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	expected, err := os.ReadFile("examples/output.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if run(in, &out, io.Discard, []string{"-keep", "service,http.status,duration_ms"}) != 0 || !bytes.Equal(out.Bytes(), expected) {
+		t.Fatal(out.String())
+	}
+}
