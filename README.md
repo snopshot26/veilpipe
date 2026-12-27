@@ -1,4 +1,4 @@
-![Veilpipe passes service, status and duration through a field allowlist. Customer and cookie fields stay behind.](docs/cover.svg)
+![Veilpipe passes service, status and duration through a field allowlist. Customer and cookie fields stay behind.](docs/cover.png)
 
 # Veilpipe
 
